@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRT Electron Beam Magnetic Field Simulator - EMFT Lab</title>
+  <meta name="description" content="An interactive 3D physics simulator demonstrating Electromagnetic Field Theory (EMFT) and Lorentz Force acting on charged particles inside a Cathode Ray Tube (CRT).">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Tech Grid Background -->
+  <div class="tech-grid-overlay"></div>
+
+  <!-- Header Bar -->
+  <header>
+    <div class="logo-container">
+      <div class="logo-icon"></div>
+      <h1>EMFT Lab: CRT Deflection</h1>
+    </div>
+    
+    <div class="header-status">
+      <div class="status-item" data-tooltip="Simulated Helmholtz Field status">
+        <span>Coil Field:</span>
+        <span id="header-field-status" class="status-val">0.00 mT</span>
+      </div>
+      <div class="status-item" data-tooltip="Active simulation preset mode">
+        <span>Mode:</span>
+        <span id="header-mode-status" class="status-val">Free Experiment</span>
+      </div>
+      <button id="audio-btn" class="audio-toggle-btn" data-tooltip="Toggle CRT Hum and Clicks">Audio: OFF</button>
+    </div>
+  </header>
+
+  <!-- Dashboard Body Grid -->
+  <main class="dashboard-container">
+    
+    <!-- LEFT PANEL: Particle Gun, RHR, & Equations -->
+    <section class="panel" aria-label="Emitter & Vector Control">
+      <div class="panel-title">
+        <span>Particle Emitter</span>
+        <div class="panel-title-icon" style="background-color: var(--color-electron)"></div>
+      </div>
+      
+      <!-- Charge Type selection -->
+      <div class="control-group">
+        <div class="control-label-wrapper">
+          <span>Particle Species</span>
+        </div>
+        <div class="pill-selector" id="charge-selector">
+          <button class="pill-btn active" data-type="electron" data-tooltip="Electron: Charge -e, Mass m_e">Electron</button>
+          <button class="pill-btn" data-type="proton" data-tooltip="Proton: Charge +e, Mass m_p">Proton</button>
+          <button class="pill-btn" data-type="alpha" data-tooltip="Alpha Particle: Charge +2e, Mass 4m_p">Alpha Particle</button>
+          <button class="pill-btn" data-type="ion" data-tooltip="Positive Ion: Charge +e, Mass 100m_p">Positive Ion</button>
+        </div>
+      </div>
+
+      <!-- Accelerating voltage -->
+      <div class="control-group slider-container">
+        <div class="control-label-wrapper">
+          <span>Accelerating Voltage (V_a)</span>
+          <span class="control-val" id="voltage-val">1000 V</span>
+        </div>
+        <input type="range" id="voltage-slider" min="500" max="5000" step="500" value="1000" data-tooltip="Controls the emission velocity: v = sqrt(2qV/m)">
+      </div>
+
+      <!-- Beam intensity/current -->
+      <div class="control-group slider-container">
+        <div class="control-label-wrapper">
+          <span>Beam Intensity</span>
+          <span class="control-val" id="intensity-val">50%</span>
+        </div>
+        <input type="range" id="intensity-slider" min="0" max="100" step="25" value="50" data-tooltip="Alters charge emission rate and phosphor screen brightness">
+      </div>
+
+      <!-- Initial 3D Velocity Components -->
+      <div class="control-group slider-container">
+        <div class="control-label-wrapper">
+          <span>Initial Velocity Vx (Scale)</span>
+          <span class="control-val" id="vx-val">100%</span>
+        </div>
+        <input type="range" id="vx-slider" min="50" max="150" step="10" value="100" data-tooltip="Initial horizontal velocity component multiplier">
+      </div>
+
+      <div class="control-group slider-container">
+        <div class="control-label-wrapper">
+          <span>Initial Velocity Vy (Tilt)</span>
+          <span class="control-val" id="vy-val">0%</span>
+        </div>
+        <input type="range" id="vy-slider" min="-50" max="50" step="10" value="0" data-tooltip="Initial vertical velocity tilt">
+      </div>
+
+      <div class="control-group slider-container">
+        <div class="control-label-wrapper">
+          <span>Initial Velocity Vz (Tilt)</span>
+          <span class="control-val" id="vz-val">0%</span>
+        </div>
+        <input type="range" id="vz-slider" min="-50" max="50" step="10" value="0" data-tooltip="Initial transverse velocity tilt">
+      </div>
+
+
+
+      <!-- Equation box -->
+      <div class="panel-title" style="margin-top: 10px;">
+        <span>Theoretical Calculations</span>
+        <div class="panel-title-icon" style="background-color: var(--color-accel)"></div>
+      </div>
+      <div class="equation-box">
+        <div class="equation-row">
+          <span>Lorentz Force F<sub>L</sub> = q(v × B)</span>
+          <span class="equation-value" id="calc-force">0.00 fN</span>
+        </div>
+        <div class="equation-row">
+          <span>Radius of Curvature r = mv/qB</span>
+          <span class="equation-value" id="calc-radius">Infinity</span>
+        </div>
+        <div class="equation-row">
+          <span>Kinetic Energy (eV)</span>
+          <span class="equation-value" id="calc-ke">1.00 keV</span>
+        </div>
+        <div class="equation-row">
+          <span>Cyclotron Freq f = qB/(2πm)</span>
+          <span class="equation-value" id="calc-freq">0.00 MHz</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANEL: Vacuum Tube Simulation Canvas -->
+    <section class="center-panel" aria-label="Vacuum Tube">
+      <div class="simulation-wrapper">
+        <canvas id="sim-canvas" class="sim-canvas"></canvas>
+        
+        <!-- Live telemetry display overlaid on canvas -->
+        <div class="canvas-overlay-top">
+          <div class="telemetry-row">
+            <div class="telemetry-item">Time: <span id="telemetry-time">0.00 ns</span></div>
+            <div class="telemetry-item">Electrons: <span id="telemetry-count">0</span></div>
+            <div class="telemetry-item">FPS: <span id="telemetry-fps">60</span></div>
+          </div>
+          <div class="telemetry-row">
+            <div class="telemetry-item">Velocity: <span id="telemetry-vel">1.87e7 m/s</span></div>
+            <div class="telemetry-item">B-Field: <span id="telemetry-field">2.5 mT</span></div>
+          </div>
+        </div>
+
+        <!-- Camera Control overlay bar -->
+        <div class="camera-control-bar">
+          <button class="cam-btn active" id="cam-isometric" data-tooltip="Isometric 3D Perspective View">Isometric</button>
+          <button class="cam-btn" id="cam-top" data-tooltip="Top Down View (X-Z plane)">Top (X-Z)</button>
+          <button class="cam-btn" id="cam-front" data-tooltip="Front On View (Y-Z plane)">Front (Y-Z)</button>
+          <button class="cam-btn" id="cam-side" data-tooltip="Side View (X-Y plane)">Side (X-Y)</button>
+          <button class="cam-btn" id="cam-reset" data-tooltip="Reset camera angles and zoom">Reset Cam</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: CRT screen & challenge panel -->
+    <section class="panel" aria-label="CRT Screen">
+      <div class="panel-title">
+        <span>Phosphor Faceplate</span>
+        <div class="panel-title-icon" style="background-color: var(--color-screen)"></div>
+      </div>
+      
+      <!-- CRT circular screen display -->
+      <div class="crt-screen-container">
+        <div class="crt-screen-outer">
+          <div class="scanlines-overlay"></div>
+          <canvas id="crt-screen" class="crt-screen-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Dynamic quiz module -->
+      <div class="panel-title" style="margin-top: 10px;">
+        <span>Lorentz Challenge</span>
+        <div class="panel-title-icon" style="background-color: var(--color-force)"></div>
+      </div>
+      <div class="challenge-card" id="quiz-card">
+        <div class="challenge-question" id="quiz-question">Loading challenge...</div>
+        <div class="challenge-options">
+          <button class="challenge-opt-btn" data-answer="up">Up</button>
+          <button class="challenge-opt-btn" data-answer="straight">Straight</button>
+          <button class="challenge-opt-btn" data-answer="down">Down</button>
+        </div>
+        <div class="challenge-feedback" id="quiz-feedback">Correct! The negative charge deflects downward.</div>
+        <div class="challenge-actions">
+          <button class="challenge-btn" id="quiz-next-btn">Next Quiz</button>
+        </div>
+      </div>
+
+      <!-- Educational Panel -->
+      <div class="panel-title" style="margin-top: 10px;">
+        <span>Educational Guide</span>
+        <div class="panel-title-icon" style="background-color: var(--color-velocity)"></div>
+      </div>
+      <div class="edu-content">
+        <p>In EMFT, a charged particle in a magnetic field experiences a force perpendicular to both its velocity and the magnetic field lines.</p>
+        <div class="edu-formula-block">F = qvB sin(θ)</div>
+        <div class="edu-bullet"><strong>θ = 90°</strong>: Maximum deflection force. Trajectory curves into a perfect circle.</div>
+        <div class="edu-bullet"><strong>θ = 0° / 180°</strong>: Deflection force drops to zero. Trajectory remains linear.</div>
+        <div class="edu-bullet"><strong>Charge Type</strong>: Changing to a Proton (positive) reverses the cross product direction compared to an Electron (negative).</div>
+      </div>
+    </section>
+
+    <!-- BOTTOM PANEL: Playback Controls, Parameters & Presets -->
+    <footer class="bottom-panel panel" aria-label="Simulation controls">
+      
+      <!-- Playback Controls -->
+      <div class="playback-controls">
+        <button id="play-pause-btn" class="btn-icon active" data-tooltip="Play / Pause Simulation">
+          <!-- Play Icon -->
+          <svg id="play-icon" style="display:none;" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+          <!-- Pause Icon -->
+          <svg id="pause-icon" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button id="step-btn" class="btn-icon" data-tooltip="Single frame step (when paused)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button id="reset-btn" class="btn-icon" data-tooltip="Reset simulation to default">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        </button>
+        
+        <!-- Slow Motion select -->
+        <div class="speed-scale">
+          <button class="speed-btn active" data-speed="1" data-tooltip="Real-time speed">1x</button>
+          <button class="speed-btn" data-speed="0.5" data-tooltip="2x slow motion">0.5x</button>
+          <button class="speed-btn" data-speed="0.2" data-tooltip="5x slow motion">0.2x</button>
+        </div>
+      </div>
+
+      <!-- Sliders parameters for 3D Magnetic Field components -->
+      <div class="mid-controls" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 45%;">
+        <!-- Field Bx -->
+        <div class="mid-slider-box slider-container">
+          <div class="control-label-wrapper">
+            <span>Field Bx</span>
+            <span class="control-val" id="bx-val">0.0 mT</span>
+          </div>
+          <input type="range" id="bx-slider" min="-5.0" max="5.0" step="0.2" value="0.0" data-tooltip="X-axis magnetic field strength (mT)">
+        </div>
+
+        <!-- Field By -->
+        <div class="mid-slider-box slider-container">
+          <div class="control-label-wrapper">
+            <span>Field By</span>
+            <span class="control-val" id="by-val">0.0 mT</span>
+          </div>
+          <input type="range" id="by-slider" min="-5.0" max="5.0" step="0.2" value="0.0" data-tooltip="Y-axis magnetic field strength (mT)">
+        </div>
+
+        <!-- Field Bz -->
+        <div class="mid-slider-box slider-container">
+          <div class="control-label-wrapper">
+            <span>Field Bz</span>
+            <span class="control-val" id="bz-val">2.5 mT</span>
+          </div>
+          <input type="range" id="bz-slider" min="-5.0" max="5.0" step="0.2" value="2.5" data-tooltip="Z-axis magnetic field strength (mT)">
+        </div>
+      </div>
+
+      <!-- Presets and toggles -->
+      <div class="right-actions">
+        <!-- Mode Select -->
+        <div class="mode-selector-box">
+          <select id="mode-select" class="dropdown" data-tooltip="Select simulation presets">
+            <option value="experiment">Free Experiment</option>
+            <option value="no-field">Mode 1: No Magnetic Field</option>
+            <option value="weak-field">Mode 2: Weak Magnetic Field</option>
+            <option value="medium-field">Mode 3: Medium Magnetic Field</option>
+            <option value="strong-field">Mode 4: Strong Magnetic Field</option>
+            <option value="reverse-field">Mode 5: Reverse Magnetic Field</option>
+            <option value="cyclotron">Mode 6: Cyclotron Motion</option>
+            <option value="oscilloscope">Mode 7: Oscilloscope Mode</option>
+            <option value="scan">Mode 8: Scan/Raster Mode</option>
+          </select>
+        </div>
+
+        <!-- Toggles grid -->
+        <div class="toggle-grid">
+          <label class="toggle-item" data-tooltip="Toggle background calibration grid">
+            <input type="checkbox" id="toggle-grid" checked>
+            <span class="toggle-check"></span>
+            <span>Grid</span>
+          </label>
+
+          <label class="toggle-item" data-tooltip="Toggle magnetic field line cross/dot symbols">
+            <input type="checkbox" id="toggle-field" checked>
+            <span class="toggle-check"></span>
+            <span>Field</span>
+          </label>
+          <label class="toggle-item" data-tooltip="Toggle moving particle trajectory trails">
+            <input type="checkbox" id="toggle-trail" checked>
+            <span class="toggle-check"></span>
+            <span>Trails</span>
+          </label>
+          <label class="toggle-item" data-tooltip="Reverse deflecting magnetic field direction">
+            <input type="checkbox" id="toggle-reverse">
+            <span class="toggle-check"></span>
+            <span>Reverse B</span>
+          </label>
+          <label class="toggle-item" data-tooltip="Toggle moving discrete electron indicator dots along the beam">
+            <input type="checkbox" id="toggle-particles" checked>
+            <span class="toggle-check"></span>
+            <span>Electrons</span>
+          </label>
+        </div>
+
+        <!-- Action Exports -->
+        <div class="export-group">
+          <button id="screenshot-btn" class="export-btn" data-tooltip="Download screenshot of the tube canvas">Screenshot</button>
+          <button id="record-btn" class="export-btn" data-tooltip="Record simulation WebM video">Record</button>
+        </div>
+      </div>
+      
+    </footer>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
